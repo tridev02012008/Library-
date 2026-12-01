@@ -4881,7 +4881,7 @@ document.addEventListener('DOMContentLoaded',mount);window.addEventListener('loa
         <div class="ur23-field"><label>Renewal / Month End</label><input id="ur23Renew" class="ur23-in" type="date"></div>
         <div class="ur23-field"><label>Monthly Fee ₹</label><input id="ur23Fee" class="ur23-in" type="number" min="0" placeholder="Fee"></div>
         <div class="ur23-field"><label>Paid ₹</label><input id="ur23Paid" class="ur23-in" type="number" min="0" placeholder="Paid"></div>
-        <div class="ur23-field"><label>Due ₹ (Auto)</label><input id="ur23DueInput" class="ur23-in" type="number" readonly></div>
+        <div class="ur23-field"><label>Due ₹ (Manual)</label><input id="ur23DueInput" class="ur23-in" type="number" min="0" step="any" placeholder="Enter due manually" autocomplete="off"></div>
         <div class="ur23-field"><label>Payment Date</label><input id="ur23PayDate" class="ur23-in" type="date"></div>
         <div class="ur23-field"><label>Status</label><select id="ur23Status" class="ur23-sel"><option>Active</option><option>Paused</option><option>Left / Archived</option></select></div>
         <div class="ur23-field full"><label>Admin Note</label><textarea id="ur23Note" class="ur23-text" placeholder="Example: one shift, random place, exam timing, payment promise..."></textarea></div>
@@ -4922,16 +4922,14 @@ document.addEventListener('DOMContentLoaded',mount);window.addEventListener('loa
   function selectedShifts(){return Array.from(document.querySelectorAll(".ur23-shift:checked")).map(x=>x.value)}
   function collect(){
     const fee=Number($("ur23Fee").value)||0,paid=Number($("ur23Paid").value)||0;
-    return {name:$("ur23Name").value.trim(),phone:$("ur23Phone").value.trim(),plan:$("ur23Plan").value,daysWeek:Number($("ur23DaysWeek").value)||7,shifts:selectedShifts(),joining:$("ur23Join").value,renewal:$("ur23Renew").value,fee,paid,due:Math.max(0,fee-paid),paymentDate:$("ur23PayDate").value,status:$("ur23Status").value,note:$("ur23Note").value.trim(),updatedAt:Date.now()}
+    return {name:$("ur23Name").value.trim(),phone:$("ur23Phone").value.trim(),plan:$("ur23Plan").value,daysWeek:Number($("ur23DaysWeek").value)||7,shifts:selectedShifts(),joining:$("ur23Join").value,renewal:$("ur23Renew").value,fee,paid,due:Math.max(0,Number($("ur23DueInput").value)||0),paymentDate:$("ur23PayDate").value,status:$("ur23Status").value,note:$("ur23Note").value.trim(),updatedAt:Date.now()}
   }
-  function setDue(){const fee=Number($("ur23Fee").value)||0,paid=Number($("ur23Paid").value)||0;$("ur23DueInput").value=Math.max(0,fee-paid)}
   function fillForm(d){
-    $("ur23Name").value=d.name||"";$("ur23Phone").value=d.phone||"";$("ur23Plan").value=d.plan||"1 Shift";$("ur23DaysWeek").value=String(d.daysWeek||7);$("ur23Join").value=d.joining||"";$("ur23Renew").value=d.renewal||"";$("ur23Fee").value=d.fee||"";$("ur23Paid").value=d.paid||"";$("ur23PayDate").value=d.paymentDate||"";$("ur23Status").value=d.status||"Active";$("ur23Note").value=d.note||"";document.querySelectorAll(".ur23-shift").forEach(x=>x.checked=(d.shifts||[]).includes(x.value));setDue()
+    $("ur23Name").value=d.name||"";$("ur23Phone").value=d.phone||"";$("ur23Plan").value=d.plan||"1 Shift";$("ur23DaysWeek").value=String(d.daysWeek||7);$("ur23Join").value=d.joining||"";$("ur23Renew").value=d.renewal||"";$("ur23Fee").value=d.fee||"";$("ur23Paid").value=d.paid||"";$("ur23PayDate").value=d.paymentDate||"";$("ur23Status").value=d.status||"Active";$("ur23Note").value=d.note||"";document.querySelectorAll(".ur23-shift").forEach(x=>x.checked=(d.shifts||[]).includes(x.value));$("ur23DueInput").value=d.due??""
   }
   function saveDraft(){if(ur23EditKey)return;try{localStorage.setItem("hariom_ur23_draft",JSON.stringify(collect()))}catch(e){}}
   function loadDraft(){if(ur23EditKey)return;try{const raw=localStorage.getItem("hariom_ur23_draft");if(raw){const d=JSON.parse(raw);if(d&&d.name)fillForm(d)}}catch(e){}}
   function autoSave(){
-    setDue();
     if(!ur23EditKey){saveDraft();return}
     clearTimeout(ur23Timer);$("ur23AutoState").textContent="● Saving...";$("ur23AutoState").className="ur23-autosave";
     ur23Timer=setTimeout(()=>{const d=collect();database.ref(URBASE+"/"+ur23EditKey).update(d).then(()=>{$("ur23AutoState").textContent="✓ Saved";$("ur23AutoState").className="ur23-autosave on"}).catch(e=>{$("ur23AutoState").textContent="Save error: "+e.message})},550)
@@ -4979,7 +4977,7 @@ document.addEventListener('DOMContentLoaded',mount);window.addEventListener('loa
     }catch(e){toast("❌ Remove failed: "+(e&&e.message||e))}
   };
   window.ur23MarkToday=function(key){if(!adminOK())return;const ref=database.ref(URATT+"/"+key+"/"+todayKey());ref.set(!presentToday(key)).then(()=>toast(presentToday(key)?"Attendance updated":"Attendance updated"))};
-  window.ur23RenewQuick=function(key){if(!adminOK())return;const d=ur23Data[key]||{},fee=Number(d.fee)||0;const amount=prompt("Paid amount ₹",String(fee));if(amount===null)return;const renewal=prompt("New renewal date (YYYY-MM-DD)",d.renewal||todayKey());if(renewal===null)return;const paid=Math.max(0,Number(amount)||0);database.ref(URBASE+"/"+key).update({paid,fee,due:Math.max(0,fee-paid),paymentDate:todayKey(),renewal,status:"Active",updatedAt:Date.now()}).then(()=>toast("✅ Payment / renewal updated"))};
+  window.ur23RenewQuick=function(key){if(!adminOK())return;const d=ur23Data[key]||{},fee=Number(d.fee)||0;const amount=prompt("Paid amount ₹",String(fee));if(amount===null)return;const renewal=prompt("New renewal date (YYYY-MM-DD)",d.renewal||todayKey());if(renewal===null)return;const manualDue=prompt("Remaining due ₹ (enter manually)",String(d.due??""));if(manualDue===null)return;if(manualDue.trim()===""||!Number.isFinite(Number(manualDue))||Number(manualDue)<0)return toast("Enter valid due amount (0 if none)");const paid=Math.max(0,Number(amount)||0);database.ref(URBASE+"/"+key).update({paid,fee,due:Number(manualDue),paymentDate:todayKey(),renewal,status:"Active",updatedAt:Date.now()}).then(()=>toast("✅ Payment / renewal updated"))};
   window.ur23WhatsApp=function(key){const d=ur23Data[key]||{},p=String(d.phone||"").replace(/\D/g,"");if(!p)return toast("Phone number missing");const msg=`${String(window.HL36?.libraryName||"Hariom Library")}: Hello ${d.name||"Student"}, please check your renewal/payment status. Renewal: ${d.renewal||"not set"}, Due: ₹${Number(d.due||0)}.`;window.open("https://wa.me/91"+p+"?text="+encodeURIComponent(msg),"_blank")};
   window.ur23SetFilter=function(type,btn){ur23Filter=type;document.querySelectorAll("#ur23Filters button").forEach(x=>x.classList.remove("on"));if(btn)btn.classList.add("on");ur23Render()};
   window.ur23Render=function(){
@@ -5022,7 +5020,7 @@ document.addEventListener('DOMContentLoaded',mount);window.addEventListener('loa
   window.ur23ExportCSV=function(){const rows=Object.values(ur23Data);if(!rows.length)return toast("No flexible student data");const cols=["name","phone","plan","shifts","daysWeek","joining","renewal","fee","paid","due","paymentDate","status","note"],csv=[cols.join(","),...rows.map(r=>cols.map(c=>'"'+String(c==="shifts"?(r.shifts||[]).join(" | "):(r[c]??"")).replace(/"/g,'""')+'"').join(","))].join("\n"),a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv"}));a.download="Hariom-Unreserved-Students-"+todayKey()+".csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
   function bind(){
     document.querySelectorAll("#ur23FormCard input,#ur23FormCard select,#ur23FormCard textarea").forEach(el=>{el.addEventListener("input",autoSave);el.addEventListener("change",autoSave)});
-    if(!$("ur23Join").value)$("ur23Join").value=todayKey();setDue();loadDraft()
+    if(!$("ur23Join").value)$("ur23Join").value=todayKey();loadDraft()
   }
   database.ref(URBASE).on("value",s=>{ur23Data=s.val()||{};updateStats();ur23Render()});
   database.ref(URATT).on("value",s=>{ur23Att=s.val()||{};updateStats();ur23Render()});
